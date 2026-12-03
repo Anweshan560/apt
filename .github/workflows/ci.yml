@@ -1,0 +1,57 @@
+name: CI
+
+# Lint, tests and a production build on every change. Without this the suite
+# quietly decays: nothing else notices when a test starts failing.
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # `npm ci` rather than `npm install`: it installs exactly the lockfile and
+      # fails if the two have drifted, which is the point of running it here.
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tests
+        run: npm run test
+
+      - name: Build
+        run: npm run build
+
+      # A production seed must refuse to run without an owner password. If this
+      # ever starts succeeding, the app would ship with a known-good login.
+      - name: Refuses to seed in production without ADMIN_PASSWORD
+        run: |
+          if NODE_ENV=production DATABASE_FILE=./ci-check.sqlite timeout 20 node server/index.js; then
+            echo "::error::seeded in production with no ADMIN_PASSWORD"; exit 1
+          else
+            echo "correctly refused"
+          fi
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -t estate:ci .
+      - name: It starts and answers its health check
+        run: |
+          docker run -d --name estate-ci -e ADMIN_PASSWORD=ci-only-password             -e ADMIN_EMAIL=ci@example.com -p 3000:3000 estate:ci
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:3000/api/health; then echo; echo "healthy"; exit 0; fi
+            sleep 2
+          done
+          docker logs estate-ci; exit 1

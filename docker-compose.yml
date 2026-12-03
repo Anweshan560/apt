@@ -1,0 +1,25 @@
+services:
+  estate:
+    build: .
+    restart: unless-stopped
+    ports:
+      # Bound to loopback by default. On a home machine that means the app is
+      # not exposed to everyone on your wifi over plain HTTP — a tunnel
+      # (Tailscale, Cloudflare) reaches it on localhost and adds the TLS.
+      # Set BIND=0.0.0.0 only if you genuinely want it on the LAN.
+      - '${BIND:-127.0.0.1}:${PORT:-3000}:3000'
+    environment:
+      NODE_ENV: production
+      # Set these in a .env file beside this one. Without ADMIN_PASSWORD the
+      # server refuses to seed rather than creating an owner anyone could use.
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?set ADMIN_EMAIL in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+      ADMIN_NAME: ${ADMIN_NAME:-Owner}
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+    volumes:
+      # The whole database and its nightly snapshots. Back this up off the box.
+      - estate-data:/app/data
+
+volumes:
+  estate-data:

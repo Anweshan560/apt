@@ -1,0 +1,829 @@
+@import "@heroui/styles";
+
+/* Tailwind v4 auto-detects sources relative to the CSS entry that imports it,
+   which here lives in node_modules — so declare the app's sources explicitly. */
+@source "../index.html";
+@source "./**/*.{js,jsx}";
+
+@layer base {
+  /* ------------------------------------------------------------------------ */
+  /* Palette                                                                   */
+  /* ------------------------------------------------------------------------ */
+
+  /*
+   * The four neutrals below are a given, quoted exactly:
+   *
+   *   #FFFFFF  base background   pure white
+   *   #F4F6F8  cards & dividers  cool grey
+   *   #111827  primary text      dark charcoal
+   *   #6B7280  muted text        slate grey
+   *
+   * They are written as oklch because that is the space the rest of the system
+   * derives in, but each one round-trips to its hex exactly.
+   *
+   * The arrangement is white page / grey card, so a card is grouped by its
+   * *fill* rather than by an outline. That fill sits 1.08:1 from the page —
+   * which is the point: enough to read as a group, nowhere near enough to
+   * compete with a status chip sitting on it.
+   *
+   * Everything else here is a step in the same cool-grey family, chosen only
+   * to give the system the intermediate surfaces it needs. Only source tokens
+   * are set; the hover states, soft fills and focus rings HeroUI mixes from
+   * them follow on their own.
+   */
+  :root,
+  .light,
+  [data-theme="light"] {
+    /* Primitives — `--foreground` and most foregrounds are built from these. */
+    --snow: var(--white);
+    --eclipse: oklch(0.2101 0.0318 264.7); /* #111827 dark charcoal */
+
+    /* Base */
+    --background: var(--white); /* #FFFFFF pure white */
+    --foreground: var(--eclipse);
+
+    --surface: oklch(0.9722 0.0034 247.9); /* #F4F6F8 cool grey — cards */
+    --surface-secondary: oklch(0.952 0.006 255);
+    --surface-tertiary: oklch(0.93 0.008 258);
+
+    /* Modals and popovers stay white, so they read as lifted off the cards. */
+    --overlay: var(--white);
+
+    --muted: oklch(0.551 0.0234 264.4); /* #6B7280 slate grey */
+    --default: oklch(0.945 0.006 258);
+
+    /*
+     * Old gold. The accent has to be legible as text *and* clearly not a
+     * status colour, and those two jobs set every number here:
+     *
+     *   hue 82  — 60° off the danger red and 68° off the success green, so a
+     *             primary button is never mistaken for an alert. The nearest
+     *             status is the warning orange at 34°, and the two are pulled
+     *             apart by weight instead: this is a dark, half-saturated gold
+     *             (L 0.55 / C 0.111) against a bright orange (L 0.685 /
+     *             C 0.165).
+     *   L 0.55  — the point where it clears 4.5:1 both as text on a card
+     *             (4.85) and under a white button label (4.79).
+     *   C 0.111 — the most chroma sRGB actually holds at this lightness;
+     *             asking for more only gets silently clipped.
+     */
+    --accent: oklch(0.55 0.111 82);
+
+    --field-foreground: var(--eclipse);
+
+    /*
+     * The status colours are the only fully saturated things in the app, which
+     * is what makes them read as status. Each keeps a wide berth from the
+     * accent and from the others.
+     */
+    --success: oklch(0.695 0.148 150);
+    --warning: oklch(0.685 0.165 48);
+    --danger: oklch(0.565 0.215 22);
+
+    --segment: var(--white);
+
+    /*
+     * The card grey cannot double as the divider colour — a #F4F6F8 hairline
+     * is invisible both on a #F4F6F8 card and on a white page. These are the
+     * same cool grey stepped down until the line actually draws.
+     */
+    --border: oklch(0.902 0.009 258);
+    --separator: oklch(0.931 0.007 258);
+
+    --backdrop: oklch(0.21 0.032 265 / 0.5);
+  }
+
+  .dark,
+  [data-theme="dark"] {
+    /*
+     * The light theme's four values only describe a light theme, so the dark
+     * one is derived in the same cool-grey family — with a neat symmetry: the
+     * charcoal that is *text* on white becomes the *card* on black.
+     */
+    --snow: oklch(0.978 0.004 260);
+    --eclipse: oklch(0.2101 0.0318 264.7);
+
+    --background: oklch(0.165 0.024 265);
+    --foreground: var(--snow);
+
+    --surface: oklch(0.2101 0.0318 264.7); /* #111827 */
+    --surface-secondary: oklch(0.252 0.03 264);
+    --surface-tertiary: oklch(0.288 0.028 264);
+
+    --overlay: oklch(0.252 0.03 264);
+
+    --muted: oklch(0.712 0.022 264);
+    --default: oklch(0.272 0.028 264);
+
+    /*
+     * On dark the gold lifts to a warm brass. At L 0.78 it cannot carry white
+     * text (1.9:1), so the filled button flips to dark ink on it (8.5:1) —
+     * which is also how the warning and success fills already work here.
+     */
+    --accent: oklch(0.78 0.135 84);
+    --accent-foreground: var(--eclipse);
+
+    --field-foreground: var(--foreground);
+
+    --success: oklch(0.745 0.14 150);
+    --warning: oklch(0.79 0.15 52);
+    --danger: oklch(0.605 0.205 22);
+
+    --segment: oklch(0.398 0.026 264);
+
+    --border: oklch(0.295 0.026 264);
+    --separator: oklch(0.262 0.026 264);
+
+    --backdrop: oklch(0.11 0.02 265 / 0.65);
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  /*
+   * On a phone, `height: 100%` resolves against the *large* viewport — the one
+   * you get with the browser's address bar hidden. While the bar is showing,
+   * the app is taller than the screen, so the sticky top bar sits partly off
+   * the top and the whole shell gains a second, unwanted scroll. `100dvh`
+   * tracks the viewport that is actually visible, which is what an app shell
+   * pinned to the window wants.
+   */
+  @supports (height: 100dvh) {
+    html,
+    body,
+    #root {
+      height: 100dvh;
+    }
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    /* A stray wide child should scroll its own box, never the whole page. */
+    overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /*
+   * HeroUI ships form fields with no border (`--field-border-width: 0px`) and a
+   * background identical to the surface behind them — so inputs vanish inside
+   * modals and cards, in both themes. Give every field a hairline and a
+   * background one step away from its container.
+   *
+   * Now that a card is grey, "one step away" means white: an input reads as a
+   * well cut into the card. In dark the step goes the other way, lighter than
+   * the card, for the same reason.
+   */
+  :root {
+    --field-border-width: 1px;
+    --field-border: color-mix(in oklab, var(--foreground) 15%, transparent);
+    --field-background: var(--white);
+  }
+
+  .dark,
+  [data-theme="dark"] {
+    --field-border: color-mix(in oklab, var(--white) 18%, transparent);
+    --field-background: color-mix(in oklab, var(--surface) 88%, var(--white) 12%);
+  }
+
+  /*
+   * One timing for every hover in the app. Long enough that a state change
+   * reads as a fade rather than a snap, short enough that it never lags the
+   * pointer — and `ease-out`, so the colour arrives quickly and settles.
+   */
+  :root {
+    --hover-dur: 180ms;
+    --hover-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* One hairline colour for every card and panel edge, so the whole app reads
+     as a single set of surfaces rather than a set of tinted boxes. */
+  :root {
+    --card-line: color-mix(in oklab, var(--foreground) 11%, transparent);
+    --card-line-strong: color-mix(in oklab, var(--foreground) 20%, transparent);
+  }
+
+  .dark,
+  [data-theme="dark"] {
+    --card-line: color-mix(in oklab, var(--white) 12%, transparent);
+    --card-line-strong: color-mix(in oklab, var(--white) 22%, transparent);
+  }
+}
+
+@layer components {
+  /* ---------------------------------------------------------------------- */
+  /* Ambient surfaces                                                        */
+  /* ---------------------------------------------------------------------- */
+
+  /*
+   * The page canvas. It used to carry two soft accent washes; with a pure
+   * white base specified, they are gone — the whiteness *is* the design, and
+   * the grey cards are what break up the space.
+   */
+  .app-canvas {
+    background-color: var(--background);
+  }
+
+  /* Frosted bar/sidebar that lets the canvas show through. */
+  .panel-glass {
+    background-color: color-mix(in oklab, var(--surface) 82%, transparent);
+    backdrop-filter: blur(14px) saturate(140%);
+  }
+
+  /*
+   * A blurred bar that stays pinned while a long list scrolls under it costs a
+   * full-width repaint per frame on a phone GPU. Below `lg` the bar is opaque
+   * instead — visually near-identical over the canvas wash, and free.
+   */
+  @media (width < 64rem) {
+    .panel-glass {
+      background-color: color-mix(in oklab, var(--surface) 96%, transparent);
+      backdrop-filter: none;
+    }
+  }
+
+  /* The brand square and other accent chips. */
+  .brand-gradient {
+    background-image: linear-gradient(
+      135deg,
+      var(--accent),
+      color-mix(in oklab, var(--accent) 40%, var(--warning))
+    );
+  }
+
+  /* A hairline that fades out at both ends. */
+  .rule-fade {
+    height: 1px;
+    background-image: linear-gradient(
+      to right,
+      transparent,
+      color-mix(in oklab, var(--foreground) 12%, transparent) 15%,
+      color-mix(in oklab, var(--foreground) 12%, transparent) 85%,
+      transparent
+    );
+  }
+
+  /* Faint grid, used behind the login hero. */
+  .grid-veil {
+    background-image:
+      linear-gradient(color-mix(in oklab, var(--foreground) 6%, transparent) 1px, transparent 1px),
+      linear-gradient(
+        90deg,
+        color-mix(in oklab, var(--foreground) 6%, transparent) 1px,
+        transparent 1px
+      );
+    background-size: 28px 28px;
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Navigation                                                              */
+  /* ---------------------------------------------------------------------- */
+
+  .nav-link {
+    @apply relative flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm;
+    @apply text-muted hover:bg-surface-hover hover:text-foreground;
+    transition:
+      background-color var(--hover-dur) var(--hover-ease),
+      color var(--hover-dur) var(--hover-ease);
+  }
+
+  .nav-link[aria-current="page"] {
+    @apply bg-accent-soft font-medium text-accent;
+  }
+
+  /*
+   * The little bar beside the current page. Every link carries one; it is
+   * simply invisible until the link is hovered (a faint preview) or current
+   * (full strength). Fading opacity rather than growing the bar keeps the
+   * row still — the sidebar never shifts as the pointer runs down it.
+   */
+  .nav-link::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    height: 1.15rem;
+    width: 3px;
+    translate: -0.5rem -50%;
+    border-radius: 9999px;
+    background-color: var(--accent);
+    opacity: 0;
+    transition: opacity var(--hover-dur) var(--hover-ease);
+  }
+
+  .nav-link:hover::before {
+    opacity: 0.4;
+  }
+
+  .nav-link[aria-current="page"]::before {
+    opacity: 1;
+  }
+
+  .nav-section {
+    @apply px-3 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-wider text-muted;
+  }
+
+  /*
+   * The skip link. Off-screen until focused, then it lands in the top-left as
+   * a normal-looking button.
+   */
+  .skip-link {
+    position: fixed;
+    top: 0.5rem;
+    left: 0.5rem;
+    z-index: 100;
+    transform: translateY(-200%);
+    border-radius: 9999px;
+    background-color: var(--accent);
+    color: var(--accent-foreground);
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    transition: transform var(--hover-dur) var(--hover-ease);
+  }
+
+  .skip-link:focus {
+    transform: none;
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* The mobile navigation drawer                                            */
+  /* ---------------------------------------------------------------------- */
+
+  /*
+   * Below `lg` the sidebar is a drawer over the page. It is sized against the
+   * viewport rather than fixed at `w-64`, so it still leaves a strip of page
+   * to tap on at 320px, and it respects the notch in landscape.
+   */
+  .drawer-panel {
+    width: min(17rem, 82vw);
+    padding-inline-start: env(safe-area-inset-left);
+    padding-block-end: env(safe-area-inset-bottom);
+    animation: drawer-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .drawer-veil {
+    animation: veil-in 220ms ease both;
+  }
+
+  @keyframes drawer-in {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: none;
+    }
+  }
+
+  @keyframes veil-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .drawer-panel,
+    .drawer-veil {
+      animation: none;
+    }
+  }
+
+  /*
+   * The bars that frame the app run edge to edge, so on a notched phone they
+   * must hold their content clear of the cutout themselves.
+   */
+  .app-bar {
+    padding-top: env(safe-area-inset-top);
+    padding-left: max(env(safe-area-inset-left), 0px);
+    padding-right: max(env(safe-area-inset-right), 0px);
+  }
+
+  .app-main {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Motion                                                                  */
+  /* ---------------------------------------------------------------------- */
+
+  .rise {
+    animation: rise 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rise {
+      animation: none;
+    }
+  }
+
+
+  /* ---------------------------------------------------------------------- */
+  /* Tonal cards                                                             */
+  /* ---------------------------------------------------------------------- */
+
+  /*
+   * One card body, five accents. Each `.tone-*` class only sets `--tone`; the
+   * card itself stays a neutral surface and spends the colour in one place —
+   * a thin rail down the leading edge — so a wall of them reads as a table of
+   * records rather than a set of coloured tiles.
+   */
+  .tone-success { --tone: var(--success); }
+  .tone-danger { --tone: var(--danger); }
+  .tone-warning { --tone: var(--warning); }
+  .tone-accent { --tone: var(--accent); }
+  .tone-default { --tone: color-mix(in oklab, var(--foreground) 30%, transparent); }
+
+  .tone-card {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border: 1px solid var(--card-line);
+    background-color: var(--surface);
+    box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 6%, transparent);
+    transition:
+      box-shadow var(--hover-dur) var(--hover-ease),
+      border-color var(--hover-dur) var(--hover-ease);
+  }
+
+  /* The status rail: the only colour on the card. */
+  .tone-card::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 3px;
+    background-color: var(--tone);
+    transition: background-color var(--hover-dur) var(--hover-ease);
+  }
+
+  /*
+   * Two levels of hover, on purpose.
+   *
+   * A card you cannot click only firms up its edge — enough to show the pointer
+   * is on it, not enough to promise anything. A card you *can* click gets the
+   * full affordance below: a deeper shadow and its own colour in the border.
+   * Nothing that merely displays a fact ever behaves like a button.
+   *
+   * Neither level moves. Hover states here change colour and depth only, so a
+   * grid of cards stays still as the pointer crosses it.
+   */
+  .tone-card:hover {
+    border-color: var(--card-line-strong);
+    box-shadow:
+      0 6px 16px -8px color-mix(in oklab, var(--foreground) 30%, transparent),
+      0 1px 2px color-mix(in oklab, var(--foreground) 8%, transparent);
+  }
+
+  .tone-card:focus-within {
+    border-color: var(--card-line-strong);
+  }
+
+  /* ---- Cards that actually do something when you click them ------------ */
+
+  .tone-card--action {
+    cursor: pointer;
+  }
+
+  .tone-card--action:hover,
+  .tone-card--action:focus-visible {
+    border-color: color-mix(in oklab, var(--tone) 50%, var(--card-line));
+    box-shadow:
+      0 12px 24px -14px color-mix(in oklab, var(--foreground) 50%, transparent),
+      0 2px 5px -2px color-mix(in oklab, var(--foreground) 12%, transparent);
+  }
+
+  /* Pressed: the depth collapses, so a click still feels like a click. */
+  .tone-card--action:active {
+    box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 10%, transparent);
+    transition-duration: 80ms;
+  }
+
+  /* Tinted icon tile that shares the same `--tone`. */
+  .tone-tile {
+    border: 1px solid color-mix(in oklab, var(--tone) 20%, transparent);
+    background-color: color-mix(in oklab, var(--tone) 12%, var(--surface));
+    color: color-mix(in oklab, var(--tone) 75%, var(--foreground));
+  }
+
+  /* A card header separated from its body by the same hairline as the edges. */
+  .card-divider {
+    border-top: 1px solid var(--card-line);
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Panels                                                                  */
+  /* ---------------------------------------------------------------------- */
+
+  /* Toolbar/table container: a hair of depth instead of a flat rectangle. */
+  .panel-card {
+    border: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--foreground) 3%, var(--surface)),
+      var(--surface) 120px
+    );
+  }
+
+  /* The dashboard hero. */
+  .hero-card {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid color-mix(in oklab, var(--accent) 18%, transparent);
+    background-image:
+      radial-gradient(
+        32rem 18rem at 8% 0%,
+        color-mix(in oklab, var(--accent) 11%, transparent),
+        transparent 70%
+      ),
+      radial-gradient(
+        26rem 16rem at 92% 110%,
+        color-mix(in oklab, var(--warning) 9%, transparent),
+        transparent 70%
+      ),
+      linear-gradient(var(--surface), var(--surface));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tone-card,
+    .tone-card::before,
+    .nav-link,
+    .nav-link::before,
+    .row-action {
+      transition: none;
+    }
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Scrolling                                                               */
+  /* ---------------------------------------------------------------------- */
+
+  /*
+   * A page normally grows as tall as it needs and the window scrolls. But a
+   * page holding a `.scroll-pane` wants the opposite: it is pinned to the
+   * height of the window, so the pane inside it has a real height to scroll
+   * within. A flex child cannot bound its own scrolling unless its parent's
+   * height is definite, which is what this rule provides — and only for the
+   * pages that actually ask for it.
+   */
+  .page-shell {
+    min-height: 100%;
+  }
+
+  /*
+   * A page is a stack of blocks, and none of them may be squeezed.
+   *
+   * The shell is `min-height: 100%` and a flex column, so once its content is
+   * taller than the window every child becomes a shrink candidate. A child
+   * that clips its own overflow — `.hero-card` does — has an automatic minimum
+   * size of zero rather than its content height, so it absorbs *all* of that
+   * shrinkage and collapses: on a phone the occupancy card was rendering 2px
+   * tall with its 202px of content hidden behind `overflow: hidden`.
+   *
+   * The one child that should give up room is the scrolling pane on the Rooms
+   * and Apartments pages, and it opts back in with `lg:flex-1` — a utility, so
+   * it still wins over this rule at the width where it applies.
+   */
+  .page-shell > * {
+    flex-shrink: 0;
+  }
+
+  @media (width >= 64rem) {
+    .page-shell:has(.scroll-pane) {
+      height: 100%;
+    }
+  }
+
+  /*
+   * A pane that scrolls on its own, so whatever sits above it — a search box,
+   * a row of filters — stays put instead of sliding off the top. Only from
+   * `lg` up: on a phone the screen is too short to give away, and scrolling
+   * the whole page there is the normal thing to do.
+   */
+  .scroll-pane {
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--foreground) 20%, transparent) transparent;
+  }
+
+  /* The pane only scrolls from `lg` up, so the gutter only exists there. */
+  .scroll-pane::-webkit-scrollbar {
+    width: 10px;
+  }
+
+  @media (width < 64rem) {
+    .scroll-pane::-webkit-scrollbar {
+      width: 0;
+    }
+  }
+
+  .scroll-pane::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .scroll-pane::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    background-clip: content-box;
+    background-color: color-mix(in oklab, var(--foreground) 18%, transparent);
+    border-radius: 9999px;
+  }
+
+  .scroll-pane:hover::-webkit-scrollbar-thumb {
+    background-color: color-mix(in oklab, var(--foreground) 30%, transparent);
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Small controls                                                          */
+  /* ---------------------------------------------------------------------- */
+
+  /*
+   * The edit and delete buttons sit on top of a card that is often itself
+   * clickable, so they need a hover surface of their own — otherwise there is
+   * no way to tell whether you are about to open the card or edit it.
+   */
+  .row-action {
+    transition:
+      background-color var(--hover-dur) var(--hover-ease),
+      color var(--hover-dur) var(--hover-ease);
+  }
+
+  .row-action:hover {
+    background-color: color-mix(in oklab, var(--foreground) 8%, transparent);
+  }
+
+  /*
+   * A finger needs a bigger target than a cursor does. The size itself is
+   * handled in `RowActions`, which stops shrinking these to 28px below `md`
+   * and so leaves them at HeroUI's full 36px — comfortably past the 24px
+   * WCAG minimum.
+   *
+   * What is left is the gap. Two 36px buttons 2px apart are one target as far
+   * as a thumb is concerned, so on a touch device they are pushed apart.
+   *
+   * (An earlier version grew an invisible `::after` hit area instead. Don't:
+   * the pseudo-element counts as scrollable overflow on the button, which
+   * widened every card's min-content width and pushed the whole grid ~58px
+   * past the screen.)
+   */
+  @media (pointer: coarse) {
+    .row-actions {
+      gap: 0.375rem;
+    }
+  }
+
+  .row-action-danger:hover {
+    background-color: var(--danger-soft);
+    color: var(--danger);
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Component tweaks                                                        */
+  /* ---------------------------------------------------------------------- */
+
+  /* Shrinks a Select to card scale; used by <SelectField isCompact>. */
+  .select-compact .select__trigger {
+    min-height: 1.75rem;
+    padding-block: 0.125rem;
+    padding-inline: 0.5rem;
+    font-size: 0.75rem;
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Select menus                                                            */
+  /* ---------------------------------------------------------------------- */
+
+  /*
+   * The status dot. A ring rather than a flat circle so a pale tone still has
+   * an edge against the row it sits on.
+   */
+  .select-dot {
+    flex-shrink: 0;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 12%, transparent);
+  }
+
+  .select-compact .select-dot {
+    width: 0.4375rem;
+    height: 0.4375rem;
+  }
+
+  /*
+   * The closed trigger renders the selected row's own markup, which is what
+   * puts the dot there for free. It would put the hint there too — a second
+   * line of small print inside a control one line tall — so that is hidden.
+   */
+  .select__value .select-option-hint {
+    display: none;
+  }
+
+  /*
+   * HeroUI ships the selected row unstyled: it gets a checkmark on the right
+   * and nothing else, so an open menu gives you no idea where you already are
+   * until your eye reaches the far edge. Give it the accent.
+   */
+  .list-box-item[aria-selected="true"],
+  .list-box-item[data-selected="true"] {
+    background-color: var(--accent-soft);
+    color: var(--accent-soft-foreground);
+    font-weight: 500;
+  }
+
+  .list-box-item[aria-selected="true"] .list-box-item__indicator,
+  .list-box-item[data-selected="true"] .list-box-item__indicator {
+    color: var(--accent);
+  }
+
+  /* Hovering the row you are already on should not wash the accent away. */
+  @media (hover: hover) {
+    .list-box-item[aria-selected="true"]:hover,
+    .list-box-item[data-selected="true"]:hover,
+    .list-box-item[aria-selected="true"][data-hovered="true"],
+    .list-box-item[data-selected="true"][data-hovered="true"] {
+      background-color: var(--accent-soft-hover);
+    }
+  }
+
+  /*
+   * An open select should look open. The trigger takes the focus ring for as
+   * long as the menu is up — the indicator is the one element HeroUI marks
+   * with the open state, so the trigger reads it off that.
+   */
+  .select__trigger:has(.select__indicator[data-open="true"]) {
+    border-color: color-mix(in oklab, var(--accent) 55%, var(--field-border));
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 16%, transparent);
+  }
+
+  /* A menu is a raised surface; give it an edge as well as a shadow. */
+  .select__popover {
+    border: 1px solid var(--border);
+  }
+
+  /*
+   * A view switch, as a segmented control.
+   *
+   * HeroUI sets every tab to `width: 100%`, so two short labels stretch to fill
+   * whatever room the row has — and the moment anything sits beside them the
+   * pair is squeezed onto its own line. These take their natural width and
+   * refuse to break, so the switch stays on one line with its neighbours.
+   *
+   * The stock hover is `opacity: .7`: the label goes dim, which reads as
+   * disabled rather than pressable. A wash behind the tab invites the press
+   * without touching the text, and the selected tab is left alone — its
+   * indicator is already doing that job.
+   */
+  .segmented .tabs__tab {
+    width: auto;
+    min-width: 0;
+    white-space: nowrap;
+    transition:
+      background-color var(--hover-dur) var(--hover-ease),
+      color var(--hover-dur) var(--hover-ease);
+  }
+
+  .segmented .tabs__tab[data-hovered='true']:not([data-selected='true']):not([data-disabled='true']) {
+    opacity: 1;
+    background-color: color-mix(in oklab, var(--foreground) 7%, transparent);
+    color: var(--foreground);
+  }
+
+  /*
+   * A track around the pair, so the switch reads as one control rather than
+   * two loose labels. HeroUI only draws its own track when a `Tabs.List`
+   * is given an explicit container element; a plain one has nothing behind it.
+   */
+  .segmented .tabs__list {
+    padding: 0.25rem;
+    border: 1px solid var(--card-line);
+    border-radius: 0.75rem;
+    background-color: var(--default);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .list-box-item,
+    .segmented .tabs__tab {
+      transition: none;
+    }
+  }
+}

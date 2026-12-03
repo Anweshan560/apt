@@ -1,0 +1,31 @@
+# Caddy gets and renews a Let's Encrypt certificate for {$DOMAIN} on its own,
+# and redirects plain HTTP to HTTPS. There is nothing to configure for TLS.
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	# The app sets its own CSP, HSTS and frame headers; Caddy only adds what a
+	# proxy is better placed to know.
+	header {
+		# Stop a proxy or CDN caching a signed-in page.
+		Cache-Control "no-store"
+		-Server
+	}
+
+	# Hashed assets are safe to cache hard — their name changes when they do.
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+
+	reverse_proxy estate:3000 {
+		# So the app sees the real scheme, host and client IP rather than Caddy's.
+		header_up X-Forwarded-Proto {scheme}
+		header_up X-Forwarded-Host {host}
+	}
+
+	log {
+		output file /data/access.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+	}
+}

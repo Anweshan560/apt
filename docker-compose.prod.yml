@@ -1,0 +1,61 @@
+# Production: the app behind Caddy, which gets and renews the HTTPS
+# certificate on its own.
+#
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# The app deliberately does **not** publish a port to the host. Only Caddy is
+# reachable from outside, so there is no way to hit the app over plain HTTP and
+# bypass TLS.
+
+services:
+  estate:
+    build: .
+    restart: unless-stopped
+    expose:
+      - '3000' # visible to Caddy on the internal network, not to the internet
+    environment:
+      NODE_ENV: production
+      # Created once, the first time the database is empty. The server refuses
+      # to start in production without a password rather than making an owner
+      # account with a password anyone could look up.
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?set ADMIN_EMAIL in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+      ADMIN_NAME: ${ADMIN_NAME:-Owner}
+      # Caddy is one hop in front, so client IPs in the audit trail are real.
+      TRUST_PROXY: 1
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+    volumes:
+      # A bind mount, not a named volume: the database and its nightly
+      # snapshots are then ordinary files on the host, which is what makes
+      # copying them off the box a one-line cron job.
+      - ./data:/app/data
+    healthcheck:
+      test:
+        ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - '80:80' # needed for the certificate challenge and the HTTP->HTTPS redirect
+      - '443:443'
+      - '443:443/udp' # HTTP/3
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates live here. Losing this just means re-issuing them, but
+      # Let's Encrypt has rate limits, so it is worth keeping.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      estate:
+        condition: service_healthy
+
+volumes:
+  caddy-data:
+  caddy-config:
